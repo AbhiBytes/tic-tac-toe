@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe — Play with a Friend</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --panel:#151d33; --muted:#9aa8c7; --text:#f4f7ff; --blue:#72a7ff; --pink:#ff7ca8; --green:#6ee7b7; }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:22px; background:radial-gradient(circle at top,#1c2b50 0,#0b1020 55%); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,sans-serif }
+  .app { width:min(100%,520px); background:rgba(21,29,51,.96); border:1px solid #2b3858; border-radius:24px; padding:clamp(18px,4vw,30px); box-shadow:0 24px 80px #0008 }
+  h1 { margin:0; text-align:center; font-size:clamp(2rem,7vw,2.7rem); letter-spacing:-1.5px }
+  .sub { text-align:center; color:var(--muted); margin:6px 0 22px }
+  .tabs { display:flex; gap:8px; margin-bottom:16px }
+  button,input { font:inherit }
+  button { cursor:pointer; border:0; border-radius:12px; padding:12px 15px; font-weight:700; transition:transform .12s,filter .12s }
+  button:hover { filter:brightness(1.08) } button:active { transform:scale(.98) }
+  .tab { flex:1; background:#202c49; color:var(--muted) } .tab.active { background:var(--blue); color:#091326 }
+  .section { background:#10182b; border:1px solid #2b3858; border-radius:16px; padding:15px; margin-bottom:15px }
+  .section h2 { font-size:1rem; margin:0 0 9px }
+  .row { display:flex; gap:8px }
+  input { min-width:0; width:100%; border:1px solid #344363; border-radius:11px; padding:12px; background:#0b1222; color:var(--text); outline:none }
+  input:focus { border-color:var(--blue) }
+  .primary { background:var(--blue); color:#081326 } .secondary { background:#2a3859; color:var(--text) }
+  .small { font-size:.85rem; color:var(--muted); line-height:1.45; margin:9px 0 0 }
+  .roomline { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+  .code { font:700 1.05rem ui-monospace,monospace; letter-spacing:1px; color:var(--green); overflow-wrap:anywhere }
+  .status { text-align:center; min-height:28px; color:var(--muted); margin:15px 0 10px }
+  .status.good { color:var(--green) } .status.bad { color:#ff9aab }
+  .players { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0 }
+  .player { padding:11px; border-radius:12px; background:#10182b; border:1px solid #2b3858; text-align:center; color:var(--muted) }
+  .player strong { display:block; font-size:1.25rem; margin-bottom:2px }
+  .player.active { border-color:var(--blue); color:var(--text); box-shadow:inset 0 0 0 1px var(--blue) }
+  .x { color:var(--blue) } .o { color:var(--pink) }
+  .board { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; width:min(100%,360px); margin:18px auto }
+  .cell { aspect-ratio:1; padding:0; background:#202c49; border:1px solid #344363; border-radius:17px; font-size:clamp(2.7rem,14vw,4rem); line-height:1 }
+  .cell:disabled { cursor:default; opacity:1 }
+  .cell.x { color:var(--blue) } .cell.o { color:var(--pink) }
+  .actions { display:flex; justify-content:center; gap:9px; flex-wrap:wrap }
+  .hidden { display:none!important }
+  footer { text-align:center; color:#7887a8; font-size:.78rem; margin-top:18px }
+  @media(max-width:420px) { .row { flex-direction:column } }
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>Tic Tac Toe</h1>
+  <p class="sub">A tiny game for two. Invite a friend and play online.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="hostTab">Create a room</button>
+    <button class="tab" id="joinTab">Join a room</button>
+  </div>
+
+  <section id="hostPanel" class="section">
+    <h2>Start a new game</h2>
+    <button class="primary" id="createBtn" style="width:100%">Create room</button>
+    <div id="inviteBox" class="hidden" style="margin-top:14px">
+      <div class="roomline"><span class="small" style="margin:0">Share this room code with your friend:</span><span class="code" id="roomCode"></span></div>
+      <button class="secondary" id="copyBtn" style="width:100%;margin-top:10px">Copy room code</button>
+      <p class="small">Keep this page open. You are <b class="x">X</b>; your friend will be <b class="o">O</b>.</p>
+    </div>
+  </section>
+
+  <section id="joinPanel" class="section hidden">
+    <h2>Join your friend's game</h2>
+    <div class="row">
+      <input id="joinCode" placeholder="Paste room code" autocomplete="off" spellcheck="false">
+      <button class="primary" id="joinBtn">Join</button>
+    </div>
+    <p class="small">Ask the room creator for their code. You will play as O.</p>
+  </section>
+
+  <div id="status" class="status" role="status" aria-live="polite">Create a room or join a friend's room to begin.</div>
+
+  <div class="players">
+    <div class="player" id="playerX"><strong class="x">X</strong><span id="xName">Host</span></div>
+    <div class="player" id="playerO"><strong class="o">O</strong><span id="oName">Friend</span></div>
+  </div>
+
+  <div class="board" id="board" aria-label="Tic tac toe board">
+    <button class="cell" data-i="0" aria-label="Square 1"></button>
+    <button class="cell" data-i="1" aria-label="Square 2"></button>
+    <button class="cell" data-i="2" aria-label="Square 3"></button>
+    <button class="cell" data-i="3" aria-label="Square 4"></button>
+    <button class="cell" data-i="4" aria-label="Square 5"></button>
+    <button class="cell" data-i="5" aria-label="Square 6"></button>
+    <button class="cell" data-i="6" aria-label="Square 7"></button>
+    <button class="cell" data-i="7" aria-label="Square 8"></button>
+    <button class="cell" data-i="8" aria-label="Square 9"></button>
+  </div>
+
+  <div class="actions">
+    <button class="secondary" id="newGameBtn">New round</button>
+    <button class="secondary" id="disconnectBtn">Disconnect</button>
+  </div>
+  <footer>Online connection uses PeerJS. Both players need an internet connection.</footer>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cells = [...document.querySelectorAll('.cell')];
+  const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let peer = null, conn = null, role = null, state = { board:Array(9).fill(''), turn:'X', winner:null, draw:false }, connected = false;
+
+  function status(message, kind='') { $('status').textContent = message; $('status').className = 'status ' + kind; }
+  function setMode(mode) {
+    $('hostPanel').classList.toggle('hidden', mode !== 'host');
+    $('joinPanel').classList.toggle('hidden', mode !== 'join');
+    $('hostTab').classList.toggle('active', mode === 'host');
+    $('joinTab').classList.toggle('active', mode === 'join');
+  }
+  function sendState() { if (conn && conn.open) conn.send({type:'state', state}); }
+  function checkResult() {
+    for (const line of wins) if (line.every(i => state.board[i] && state.board[i] === state.board[line[0]])) { state.winner = state.board[line[0]]; return; }
+    if (state.board.every(Boolean)) state.draw = true;
+  }
+  function render() {
+    cells.forEach((cell, i) => {
+      cell.textContent = state.board[i];
+      cell.className = 'cell' + (state.board[i] ? ' ' + state.board[i].toLowerCase() : '');
+      cell.disabled = !connected || !!state.winner || state.draw || !!state.board[i] || state.turn !== role;
+    });
+    $('playerX').classList.toggle('active', connected && state.turn === 'X' && !state.winner && !state.draw);
+    $('playerO').classList.toggle('active', connected && state.turn === 'O' && !state.winner && !state.draw);
+    if (!connected) status(role ? 'Waiting for the other player…' : 'Create a room or join a friend to begin.');
+    else if (state.winner) status(state.winner === role ? '🎉 You win!' : 'Your friend wins!', 'good');
+    else if (state.draw) status("It's a draw! Start a new round.", 'good');
+    else status(state.turn === role ? 'Your turn!' : "Your friend's turn…", 'good');
+  }
+  function applyMove(i) {
+    if (!connected || role !== 'X' || state.turn !== 'X' || state.board[i] || state.winner || state.draw) return;
+    state.board[i] = 'X'; checkResult(); if (!state.winner && !state.draw) state.turn = 'O';
+    render(); sendState();
+  }
+  cells.forEach(cell => cell.addEventListener('click', () => {
+    const i = Number(cell.dataset.i);
+    if (!connected || state.board[i] || state.winner || state.draw || state.turn !== role) return;
+    if (role === 'X') applyMove(i);
+    else if (conn && conn.open) conn.send({type:'move', index:i});
+  }));
+
+  function resetRound() {
+    if (role === 'X') { state = {board:Array(9).fill(''), turn:'X', winner:null, draw:false}; render(); sendState(); }
+    else if (conn && conn.open) conn.send({type:'reset'});
+  }
+  $('newGameBtn').addEventListener('click', resetRound);
+
+  function closeConnection(message) {
+    connected = false; conn = null; render(); if (message) status(message, 'bad');
+  }
+  function setupConnection(c, isHost) {
+    conn = c;
+    c.on('open', () => {
+      connected = true;
+      if (isHost) { $('oName').textContent = 'Friend (O)'; sendState(); }
+      else { $('xName').textContent = 'Host (X)'; c.send({type:'hello'}); }
+      render();
+    });
+    c.on('data', msg => {
+      if (!msg || typeof msg !== 'object') return;
+      if (isHost) {
+        if (msg.type === 'move' && Number.isInteger(msg.index) && msg.index >= 0 && msg.index < 9 && state.turn === 'O' && !state.board[msg.index] && !state.winner && !state.draw) {
+          state.board[msg.index] = 'O'; checkResult(); if (!state.winner && !state.draw) state.turn = 'X'; render(); sendState();
+        } else if (msg.type === 'reset') resetRound();
+      } else {
+        if (msg.type === 'state' && msg.state && Array.isArray(msg.state.board) && msg.state.board.length === 9) {
+          state = msg.state; render();
+        }
+      }
+    });
+    c.on('close', () => closeConnection('Your friend disconnected.'));
+    c.on('error', err => closeConnection('Connection problem: ' + (err?.type || 'please try again.')));
+  }
+
+  $('createBtn').addEventListener('click', () => {
+    if (typeof Peer === 'undefined') return status('Could not load the multiplayer library. Check your internet connection and refresh.', 'bad');
+    $('createBtn').disabled = true; status('Creating your room…');
+    role = 'X'; peer = new Peer();
+    peer.on('open', id => {
+      $('roomCode').textContent = id; $('inviteBox').classList.remove('hidden');
+      status('Room ready. Share the code and wait for your friend.', 'good'); render();
+    });
+    peer.on('connection', c => {
+      if (conn) { c.on('open', () => c.close()); return; }
+      setupConnection(c, true);
+    });
+    peer.on('error', err => { status('Could not create room: ' + err.type, 'bad'); $('createBtn').disabled = false; });
+  });
+
+  $('copyBtn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('roomCode').textContent); $('copyBtn').textContent = 'Copied!'; }
+    catch { status('Select and copy the room code manually.', 'bad'); }
+  });
+
+  $('joinBtn').addEventListener('click', () => {
+    const id = $('joinCode').value.trim();
+    if (!id) return status('Enter a room code first.', 'bad');
+    if (typeof Peer === 'undefined') return status('Could not load the multiplayer library. Check your internet connection and refresh.', 'bad');
+    $('joinBtn').disabled = true; status('Connecting to your friend…');
+    role = 'O'; peer = new Peer();
+    peer.on('open', () => {
+      const c = peer.connect(id, { reliable:true });
+      setupConnection(c, false);
+      const timeout = setTimeout(() => { if (!connected) { status('Still connecting. Check the code and make sure your friend has the room open.', 'bad'); $('joinBtn').disabled = false; } }, 12000);
+      c.on('open', () => clearTimeout(timeout));
+    });
+    peer.on('error', err => { status('Could not join: ' + err.type + '. Check the room code.', 'bad'); $('joinBtn').disabled = false; });
+  });
+
+  $('disconnectBtn').addEventListener('click', () => {
+    if (conn) conn.close();
+    if (peer) peer.destroy();
+    peer = null; conn = null; connected = false; role = null;
+    state = {board:Array(9).fill(''), turn:'X', winner:null, draw:false};
+    $('createBtn').disabled = false; $('joinBtn').disabled = false;
+    $('inviteBox').classList.add('hidden'); $('roomCode').textContent = '';
+    $('xName').textContent = 'Host'; $('oName').textContent = 'Friend';
+    render(); status('Disconnected. Create or join a room to play.');
+  });
+
+  $('hostTab').addEventListener('click', () => setMode('host'));
+  $('joinTab').addEventListener('click', () => setMode('join'));
+  render();
+})();
+</script>
+</body>
+</html>
